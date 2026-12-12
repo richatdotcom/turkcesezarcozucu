@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Türkçe Sezar Şifreleyici ve Çözücü</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Bildirim (Toast) Kutusu -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-emerald-600 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 font-medium text-sm border border-emerald-400/30">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+        </svg>
+        <span id="toast-message">Panoya kopyalandı!</span>
+    </div>
+
+    <!-- Üst Başlık (Header) -->
+    <header class="border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+                        Türkçe Sezar Şifreleyici
+                    </h1>
+                    <p class="text-xs text-slate-400">29 Harfli Türk Alfabesi (Mod 29) Kriptografi Aracı</p>
+                </div>
+            </div>
+
+            <!-- Sekme Geçiş Butonları -->
+            <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 w-full sm:w-auto">
+                <button id="tab-standard" onclick="switchTab('standard')" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-medium transition-all bg-indigo-600 text-white shadow-md">
+                    Şifrele / Çöz
+                </button>
+                <button id="tab-bruteforce" onclick="switchTab('bruteforce')" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white">
+                    Tüm Olasılıklar (Kaba Kuvvet)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+
+        <!-- SEKME 1: STANDART ŞİFRELEME VE ÇÖZME -->
+        <div id="view-standard" class="space-y-6">
+            
+            <!-- Kontrol Paneli: Mod ve Kaydırma Ayarı -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                    
+                    <!-- İşlem Modu Seçimi -->
+                    <div class="lg:col-span-5 space-y-2">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">İşlem Modu</label>
+                        <div class="grid grid-cols-2 gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+                            <button id="btn-mode-encrypt" onclick="setMode('encrypt')" class="py-2.5 px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-all bg-indigo-600 text-white shadow">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                </svg>
+                                Şifrele (Kodla)
+                            </button>
+                            <button id="btn-mode-decrypt" onclick="setMode('decrypt')" class="py-2.5 px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-all text-slate-400 hover:text-white">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                                </svg>
+                                Şifre Çöz
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Kaydırma Sayısı (Anahtar) Ayarı -->
+                    <div class="lg:col-span-7 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="shift-slider" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                Kaydırma Sayısı (Anahtar: 0 - 28)
+                            </label>
+                            <span id="shift-badge" class="text-xs font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2.5 py-0.5 rounded-full">
+                                A &rarr; Ç (+3)
+                            </span>
+                        </div>
+                        
+                        <div class="flex items-center gap-3 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                            <!-- Azalt Butonu -->
+                            <button onclick="adjustShift(-1)" aria-label="Kaydırmayı Azalt" class="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center transition-all shrink-0">
+                                -
+                            </button>
+                            
+                            <!-- Kaydırıcı (Range Slider) -->
+                            <input id="shift-slider" type="range" min="0" max="28" value="3" oninput="updateShift(this.value)" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                            
+                            <!-- Artır Butonu -->
+                            <button onclick="adjustShift(1)" aria-label="Kaydırmayı Artır" class="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center transition-all shrink-0">
+                                +
+                            </button>
+
+                            <!-- Sayı Girişi (Number Input) -->
+                            <input id="shift-number" type="number" min="0" max="28" value="3" oninput="updateShift(this.value)" class="w-16 h-10 bg-slate-900 border border-slate-700 rounded-lg text-center font-mono font-bold text-indigo-400 focus:outline-none focus:border-indigo-500 shrink-0">
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Metin Giriş ve Çıkış Alanları -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 relative">
+                
+                <!-- Giriş Metni Kartı -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                            <h2 id="input-label" class="font-semibold text-sm text-slate-200">Şifrelenecek Açık Metin</h2>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="loadSampleText()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">
+                                Örnek Metin
+                            </button>
+                            <button onclick="clearText()" class="text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors">
+                                Temizle
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <textarea id="input-text" rows="6" oninput="processText()" placeholder="Buraya Türkçe metninizi yazın veya yapıştırın... (Örn: Pijamalı hasta yağız şoföre çabucak güvendi.)" class="w-full flex-grow bg-slate-950 border border-slate-800 rounded-xl p-4 text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500/70 focus:ring-2 focus:ring-indigo-500/20 transition-all resize-none font-sans leading-relaxed"></textarea>
+                    
+                    <div class="flex justify-between items-center mt-3 text-xs text-slate-500">
+                        <span>Türkçe karakterler (Ç, Ğ, I, İ, Ö, Ş, Ü) korunur.</span>
+                        <span id="char-count">0 karakter</span>
+                    </div>
+                </div>
+
+                <!-- Yer Değiştir (Swap) Butonu (Masaüstünde Ortada, Mobilde Arada) -->
+                <div class="flex lg:hidden justify-center -my-3 z-10">
+                    <button onclick="swapTexts()" title="Giriş ve Çıkış Metinlerini Yer Değiştir" class="p-3 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950 border border-indigo-400/30 transition-transform active:scale-90">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Çıkış Metni Kartı -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col shadow-xl relative">
+                    <!-- Masaüstü Orta Swap Butonu -->
+                    <button onclick="swapTexts()" title="Giriş ve Çıkış Metinlerini Yer Değiştir" class="hidden lg:flex items-center justify-center w-10 h-10 rounded-full bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white border border-slate-700 hover:border-indigo-400 shadow-lg absolute -left-5 top-1/2 -translate-y-1/2 z-20 transition-all active:scale-90">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                        </svg>
+                    </button>
+
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            <h2 id="output-label" class="font-semibold text-sm text-slate-200">Şifrelenmiş Sonuç</h2>
+                        </div>
+                        <button onclick="copyOutput()" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium flex items-center gap-1.5 shadow-sm transition-all active:scale-95">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            Sonucu Kopyala
+                        </button>
+                    </div>
+                    
+                    <textarea id="output-text" rows="6" readonly placeholder="Dönüştürülen metin burada anlık olarak görünecektir..." class="w-full flex-grow bg-slate-950/70 border border-slate-800/80 rounded-xl p-4 text-emerald-300 placeholder-slate-700 focus:outline-none resize-none font-mono leading-relaxed"></textarea>
+                    
+                    <div class="flex justify-between items-center mt-3 text-xs text-slate-500">
+                        <span>Noktalama işaretleri ve boşluklar değiştirilmez.</span>
+                        <span id="mode-indicator" class="text-indigo-400 font-medium">Mod: Şifreleme (+3)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Görsel Harf Eşleşme Tablosu (29 Harf) -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="font-semibold text-base text-slate-100 flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            29 Harfli Türk Alfabesi Eşleşme Tablosu
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Seçili kaydırma sayısına ve moda göre her harfin karşılığı anlık güncellenir.</p>
+                    </div>
+                    <span class="text-xs font-mono text-slate-400 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 self-start sm:self-auto">
+                        Üst: Orijinal &bull; Alt: Dönüşen
+                    </span>
+                </div>
+
+                <!-- 29 Harf Grid Yapısı -->
+                <div id="alphabet-map" class="grid grid-cols-5 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-[repeat(29,minmax(0,1fr))] gap-1.5">
+                    <!-- JavaScript ile dinamik doldurulacak -->
+                </div>
+            </div>
+        </div>
+
+        <!-- SEKME 2: TÜM OLASILIKLARI ÇÖZ (KABA KUVVET / BRUTE FORCE) -->
+        <div id="view-bruteforce" class="hidden space-y-6">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            Kaba Kuvvet (Brute-Force) Şifre Çözücü
+                        </h2>
+                        <p class="text-sm text-slate-400 mt-1">
+                            Kaydırma anahtarını bilmediğiniz şifreli bir Türkçe metni aşağıya yapıştırın. 29 olası tüm kaydırma sonucu tek seferde listelenecektir.
+                        </p>
+                    </div>
+                    <button onclick="syncToBruteforce()" class="text-xs px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shrink-0 self-start sm:self-auto">
+                        Ana Ekrandaki Metni Aktar
+                    </button>
+                </div>
+
+                <textarea id="bf-input" rows="3" oninput="runBruteForce()" placeholder="Anahtarını bilmediğiniz şifreli metni buraya girin... (Örn: Slmdpcnı kdvwd bdğıc vşişuh gdexfdn jüyhqgl.)" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-4 text-slate-100 placeholder-slate-600 focus:outline-none focus:border-amber-500/70 focus:ring-2 focus:ring-amber-500/20 transition-all resize-none"></textarea>
+            </div>
+
+            <!-- 29 Olasılığın Listelendiği Alan -->
+            <div id="bf-results" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- JavaScript ile 0-28 arası tüm sonuçlar buraya eklenecek -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Alt Bilgi (Footer) -->
+    <footer class="border-t border-slate-800/80 bg-slate-900/30 py-5 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>29 Harfli Standart Türk Alfabesi (A-Z) Kriptografi Modülü</p>
+            <p class="font-mono">A B C Ç D E F G Ğ H I İ J K L M N O Ö P R S Ş T U Ü V Y Z</p>
+        </div>
+    </footer>
+
+    <!-- Uygulama Mantığı (JavaScript) -->
+    <script>
+        // 29 Harfli Kesin Türk Alfabesi Dizilimi (Büyük ve Küçük)
+        const TURKISH_UPPER = [
+            'A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'Ğ', 'H', 
+            'I', 'İ', 'J', 'K', 'L', 'M', 'N', 'O', 'Ö', 'P', 
+            'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'Y', 'Z'
+        ];
+
+        const TURKISH_LOWER = [
+            'a', 'b', 'c', 'ç', 'd', 'e', 'f', 'g', 'ğ', 'h', 
+            'ı', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'ö', 'p', 
+            'r', 's', 'ş', 't', 'u', 'ü', 'v', 'y', 'z'
+        ];
+
+        const ALPHABET_LENGTH = 29; // Mod 29
+
+        // Uygulama Durumu (State)
+        let currentMode = 'encrypt'; // 'encrypt' veya 'decrypt'
+        let currentShift = 3;
+
+        /**
+         * Verilen metni 29 harfli Türk alfabesine göre Sezar algoritmasıyla işler.
+         * @param {string} text - İşlenecek metin
+         * @param {number} shift - Kaydırma miktarı (0-28)
+         * @param {string} mode - 'encrypt' (ileri kaydır) veya 'decrypt' (geri kaydır)
+         * @returns {string} Dönüştürülmüş metin
+         */
+        function caesarTurkish(text, shift, mode) {
+            if (!text) return '';
+
+            // Şifre çözme modunda kaydırmayı tersine çevir (negatif modül)
+            const effectiveShift = mode === 'encrypt' 
+                ? (shift % ALPHABET_LENGTH) 
+                : ((ALPHABET_LENGTH - (shift % ALPHABET_LENGTH)) % ALPHABET_LENGTH);
+
+            let result = '';
+
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+
+                // Büyük harf kontrolü (Özellikle I ve İ ayrımı için dizi indeksi kullanılır)
+                const upperIndex = TURKISH_UPPER.indexOf(char);
+                if (upperIndex !== -1) {
+                    const newIndex = (upperIndex + effectiveShift) % ALPHABET_LENGTH;
+                    result += TURKISH_UPPER[newIndex];
+                    continue;
+                }
+
+                // Küçük harf kontrolü (Özellikle ı ve i ayrımı için dizi indeksi kullanılır)
+                const lowerIndex = TURKISH_LOWER.indexOf(char);
+                if (lowerIndex !== -1) {
+                    const newIndex = (lowerIndex + effectiveShift) % ALPHABET_LENGTH;
+                    result += TURKISH_LOWER[newIndex];
+                    continue;
+                }
+
+                // Alfabede olmayan karakterleri (boşluk, sayı, noktalama, Q, W, X) olduğu gibi bırak
+                result += char;
+            }
+
+            return result;
+        }
+
+        /**
+         * İşlem modunu ('encrypt' veya 'decrypt') değiştirir ve arayüzü günceller.
+         */
+        function setMode(mode) {
+            currentMode = mode;
+            const btnEncrypt = document.getElementById('btn-mode-encrypt');
+            const btnDecrypt = document.getElementById('btn-mode-decrypt');
+            const inputLabel = document.getElementById('input-label');
+            const outputLabel = document.getElementById('output-label');
+
+            if (mode === 'encrypt') {
+                btnEncrypt.className = 'py-2.5 px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-all bg-indigo-600 text-white shadow';
+                btnDecrypt.className = 'py-2.5 px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-all text-slate-400 hover:text-white';
+                inputLabel.textContent = 'Şifrelenecek Açık Metin';
+                outputLabel.textContent = 'Şifrelenmiş Sonuç';
+            } else {
+                btnDecrypt.className = 'py-2.5 px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-all bg-emerald-600 text-white shadow';
+                btnEncrypt.className = 'py-2.5 px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-all text-slate-400 hover:text-white';
+                inputLabel.textContent = 'Çözülecek Şifreli Metin';
+                outputLabel.textContent = 'Çözülmüş Açık Metin';
+            }
+
+            updateUI();
+        }
+
+        /**
+         * Kaydırma değerini günceller (0-28 sınırları içinde tutar).
+         */
+        function updateShift(val) {
+            let parsed = parseInt(val, 10);
+            if (isNaN(parsed)) parsed = 0;
+            if (parsed < 0) parsed = 0;
+            if (parsed > 28) parsed = 28;
+
+            currentShift = parsed;
+            document.getElementById('shift-slider').value = currentShift;
+            document.getElementById('shift-number').value = currentShift;
+
+            updateUI();
+        }
+
+        /**
+         * +/- butonlarıyla kaydırma sayısını döngüsel olarak (0-28) artırır/azaltır.
+         */
+        function adjustShift(delta) {
+            let next = (currentShift + delta) % ALPHABET_LENGTH;
+            if (next < 0) next += ALPHABET_LENGTH;
+            updateShift(next);
+        }
+
+        /**
+         * Tüm görsel göstergeleri, harf tablosunu ve çıktı metnini yeniler.
+         */
+        function updateUI() {
+            // Örnek A harfi dönüşüm rozeti
+            const mappedA = caesarTurkish('A', currentShift, currentMode);
+            const sign = currentMode === 'encrypt' ? '+' : '-';
+            document.getElementById('shift-badge').innerHTML = `A &rarr; ${mappedA} (${sign}${currentShift})`;
+
+            // Alt bilgi modu
+            const modeText = currentMode === 'encrypt' ? 'Şifreleme' : 'Şifre Çözme';
+            document.getElementById('mode-indicator').textContent = `Mod: ${modeText} (${sign}${currentShift})`;
+
+            // Harf eşleşme tablosunu yeniden çiz
+            renderAlphabetMap();
+
+            // Metni dönüştür
+            processText();
+        }
+
+        /**
+         * Giriş alanındaki metni işleyip çıkış alanına yazar.
+         */
+        function processText() {
+            const input = document.getElementById('input-text').value;
+            document.getElementById('char-count').textContent = `${input.length} karakter`;
+            
+            const output = caesarTurkish(input, currentShift, currentMode);
+            document.getElementById('output-text').value = output;
+        }
+
+        /**
+         * 29 harfli Türk alfabesinin anlık dönüşüm tablosunu oluşturur.
+         */
+        function renderAlphabetMap() {
+            const container = document.getElementById('alphabet-map');
+            container.innerHTML = '';
+
+            TURKISH_UPPER.forEach((letter) => {
+                const shifted = caesarTurkish(letter, currentShift, currentMode);
+                const isTurkishSpecial = ['Ç', 'Ğ', 'I', 'İ', 'Ö', 'Ş', 'Ü'].includes(letter);
+
+                const cell = document.createElement('div');
+                cell.className = `flex flex-col items-center justify-center py-2 px-1 rounded-lg border text-center transition-colors ${
+                    isTurkishSpecial 
+                        ? 'bg-indigo-950/40 border-indigo-500/30' 
+                        : 'bg-slate-950 border-slate-800/80'
+                }`;
+
+                cell.innerHTML = `
+                    <span class="text-xs font-bold ${isTurkishSpecial ? 'text-indigo-300' : 'text-slate-400'}">${letter}</span>
+                    <span class="text-[10px] text-slate-600 my-0.5">&darr;</span>
+                    <span class="text-xs font-mono font-bold text-emerald-400">${shifted}</span>
+                `;
+                container.appendChild(cell);
+            });
+        }
+
+        /**
+         * Sekmeler arası geçiş yapar ('standard' veya 'bruteforce').
+         */
+        function switchTab(tabName) {
+            const viewStandard = document.getElementById('view-standard');
+            const viewBruteForce = document.getElementById('view-bruteforce');
+            const tabStandard = document.getElementById('tab-standard');
+            const tabBruteForce = document.getElementById('tab-bruteforce');
+
+            if (tabName === 'standard') {
+                viewStandard.classList.remove('hidden');
+                viewBruteForce.classList.add('hidden');
+                tabStandard.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-medium transition-all bg-indigo-600 text-white shadow-md';
+                tabBruteForce.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white';
+            } else {
+                viewStandard.classList.add('hidden');
+                viewBruteForce.classList.remove('hidden');
+                tabBruteForce.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-medium transition-all bg-amber-600 text-white shadow-md';
+                tabStandard.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white';
+                
+                // Eğer kaba kuvvet girişi boşsa ve ana ekranda metin varsa otomatik aktar
+                const bfInput = document.getElementById('bf-input');
+                const mainOutput = document.getElementById('output-text').value;
+                const mainInput = document.getElementById('input-text').value;
+                if (!bfInput.value.trim()) {
+                    bfInput.value = mainOutput || mainInput || '';
+                }
+                runBruteForce();
+            }
+        }
+
+        /**
+         * Ana ekrandaki metni Kaba Kuvvet sekmesine aktarır.
+         */
+        function syncToBruteforce() {
+            const mainOutput = document.getElementById('output-text').value;
+            const mainInput = document.getElementById('input-text').value;
+            document.getElementById('bf-input').value = mainOutput || mainInput || '';
+            runBruteForce();
+            showToast('Metin kaba kuvvet çözücüye aktarıldı.');
+        }
+
+        /**
+         * 0'dan 28'e kadar tüm 29 olası şifre çözme sonucunu listeler.
+         */
+        function runBruteForce() {
+            const cipherText = document.getElementById('bf-input').value;
+            const resultsContainer = document.getElementById('bf-results');
+            resultsContainer.innerHTML = '';
+
+            const textToAnalyze = cipherText.trim() 
+                ? cipherText 
+                : 'Slmdpcnı kdvwd bdğıc vşişuh gdexfdn jüyhqgl.';
+
+            for (let shift = 0; shift < ALPHABET_LENGTH; shift++) {
+                const decoded = caesarTurkish(textToAnalyze, shift, 'decrypt');
+                
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-all group';
+                
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                            Anahtar: ${shift} (A &rarr; ${caesarTurkish('A', shift, 'encrypt')})
+                        </span>
+                        <button onclick="copySpecificText(${shift})" class="text-xs text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-md transition-colors opacity-80 group-hover:opacity-100">
+                            Kopyala
+                        </button>
+                    </div>
+                    <p id="bf-res-${shift}" class="text-sm text-slate-200 font-mono break-words leading-relaxed pt-1">${escapeHTML(decoded)}</p>
+                `;
+                resultsContainer.appendChild(card);
+            }
+        }
+
+        /**
+         * Giriş ve çıkış metinlerini yer değiştirir ve modu tersine çevirir.
+         */
+        function swapTexts() {
+            const inputEl = document.getElementById('input-text');
+            const outputEl = document.getElementById('output-text');
+            
+            const currentOut = outputEl.value;
+            inputEl.value = currentOut;
+            
+            // Modu otomatik tersine çevir ki kullanıcı tek tıkla geri çözebilsin
+            setMode(currentMode === 'encrypt' ? 'decrypt' : 'encrypt');
+            showToast('Metinler yer değiştirildi ve mod güncellendi.');
+        }
+
+        /**
+         * Örnek Türkçe pangram metni yükler.
+         */
+        function loadSampleText() {
+            const sample = 'Pijamalı hasta yağız şoföre çabucak güvendi. (1923)';
+            document.getElementById('input-text').value = sample;
+            processText();
+        }
+
+        /**
+         * Metin alanlarını temizler.
+         */
+        function clearText() {
+            document.getElementById('input-text').value = '';
+            processText();
+        }
+
+        /**
+         * Çıkış metnini panoya kopyalar.
+         */
+        function copyOutput() {
+            const outputEl = document.getElementById('output-text');
+            if (!outputEl.value) {
+                showToast('Kopyalanacak metin bulunmuyor!');
+                return;
+            }
+            copyToClipboard(outputEl.value);
+            showToast('Sonuç panoya kopyalandı!');
+        }
+
+        /**
+         * Kaba kuvvet sonuçlarından belirli bir anahtarın metnini kopyalar.
+         */
+        function copySpecificText(shift) {
+            const el = document.getElementById(`bf-res-${shift}`);
+            if (el) {
+                copyToClipboard(el.textContent);
+                showToast(`Anahtar ${shift} sonucu panoya kopyalandı!`);
+            }
+        }
+
+        /**
+         * Güvenli pano kopyalama yardımcı fonksiyonu.
+         */
+        function copyToClipboard(text) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+        }
+
+        /**
+         * XSS koruması için HTML karakterlerini kaçırır.
+         */
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        }
+
+        /**
+         * Sağ alt köşede bildirim gösterir.
+         */
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // Sayfa yüklendiğinde arayüzü başlat
+        window.addEventListener('DOMContentLoaded', () => {
+            updateUI();
+        });
+    </script>
+</body>
+</html>
